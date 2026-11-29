@@ -604,16 +604,74 @@ fun HomeScreen(
                             }
                         }
 
-                        // Clear Notifications Button
-                        TerminalButton(
-                            text = "clear notifications",
-                            onClick = {
-                                notificationHelper.cancelAll()
-                                DownloadRepository.clear()
-                                Toast.makeText(context, "Notifications cleared", Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        // Action buttons row 2: pin and clear
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            TerminalButton(
+                                text = "pin",
+                                onClick = {
+                                    coroutineScope.launch {
+                                        val currentDownloads = DownloadRepository.downloadsFlow.value
+                                        val activeOnly = currentDownloads.filter {
+                                            it.state.lowercase() in listOf("downloading", "starting", "paused")
+                                        }
+                                        var pinnedAny = false
+                                        for (dl in activeOnly) {
+                                            if (!notificationHelper.isNotificationActive(dl.id)) {
+                                                dataStore.clearDismissedDownload(dl.id)
+                                                notificationHelper.showProgressNotification(
+                                                    downloadId = dl.id,
+                                                    filename = dl.filename,
+                                                    percentage = dl.percentage,
+                                                    speedBytesSec = dl.speedBytesSec,
+                                                    etaSeconds = dl.etaSeconds,
+                                                    pcName = pairingInfo.pcName ?: "Desktop-PC",
+                                                    hideFilenames = isPrivacyOn,
+                                                    state = dl.state
+                                                )
+                                                pinnedAny = true
+                                            }
+                                        }
+                                        if (activeOnly.size >= 3 && pinnedAny) {
+                                            val totalSpeed = activeOnly.filter { it.state != "paused" }.sumOf { it.speedBytesSec }
+                                            var remaining = 0L
+                                            var hasRem = false
+                                            for (dl in activeOnly) {
+                                                if (dl.totalBytes != null && dl.totalBytes > dl.bytesDownloaded) {
+                                                    remaining += (dl.totalBytes - dl.bytesDownloaded)
+                                                    hasRem = true
+                                                }
+                                            }
+                                            notificationHelper.showGroupSummary(
+                                                activeCount = activeOnly.size,
+                                                totalSpeedBytes = totalSpeed,
+                                                totalRemainingBytes = if (hasRem) remaining else null,
+                                                activeItems = activeOnly.map { Pair(it.filename, it.percentage) },
+                                                pcName = pairingInfo.pcName ?: "Desktop-PC",
+                                                hideFilenames = isPrivacyOn
+                                            )
+                                        }
+                                        Toast.makeText(context, "Notification pinned", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                tone = HmdColors.Signal,
+                                textColor = HmdColors.Signal,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TerminalButton(
+                                text = "clear",
+                                onClick = {
+                                    notificationHelper.cancelAll()
+                                    DownloadRepository.clear()
+                                    Toast.makeText(context, "Notifications cleared", Toast.LENGTH_SHORT).show()
+                                },
+                                tone = HmdColors.Flag,
+                                textColor = HmdColors.Fg,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
 

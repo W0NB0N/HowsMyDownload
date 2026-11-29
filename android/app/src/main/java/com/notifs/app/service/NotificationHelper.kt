@@ -108,9 +108,18 @@ class NotificationHelper(private val context: Context) {
         }
     }
 
-    private fun getNotificationId(downloadId: String): Int {
+    fun getNotificationId(downloadId: String): Int {
         // Consistent positive notification ID based on downloadId hash
         return (downloadId.hashCode() and 0x7FFFFFFF) + 1000
+    }
+
+    fun isNotificationActive(downloadId: String): Boolean {
+        val notifId = getNotificationId(downloadId)
+        return try {
+            notificationManager.activeNotifications.any { it.id == notifId }
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun commandIntent(
